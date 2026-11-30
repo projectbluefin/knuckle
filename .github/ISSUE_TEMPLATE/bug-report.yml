@@ -1,18 +1,17 @@
 name: "Bug report"
 description: "Something is broken. You are the only person who can confirm it."
-labels: ["type/bug"]
 type: "Bug"
 body:
   - type: markdown
     attributes:
       value: |
-        Run `ujust report` before submitting. It captures your image, kernel, hardware, and logs — paste the gist URL below and we likely have everything we need.
+        Run `ujust report` to open Report a Problem, which files a report for you. Use this form if you cannot run the app.
 
   - type: input
     id: report-link
     attributes:
-      label: "ujust report gist URL"
-      placeholder: "https://gist.github.com/..."
+      label: "Link to a report or an issue filed by Report a Problem"
+      placeholder: "https://github.com/..."
     validations:
       required: false
 
