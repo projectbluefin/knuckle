@@ -83,7 +83,10 @@ same patch release.
 Use current failed-run logs to select the fixed patch version: old green PR
 checks do not prove the current vulnerability database is satisfied. For example,
 GO-2026-6809 requires Go 1.26.10 and GO-2026-6859 requires Go 1.26.11; the
-previous 1.26.9 bump no longer covers these findings.
+previous 1.26.9 bump no longer covers these findings. Later advisories
+(GO-2026-7049, GO-2026-7051, GO-2026-7052) require Go 1.26.12, so the
+current pin is the latest 1.26.x patch, not merely the first version that
+was green when the older database was current.
 
 `govulncheck` gates on stdlib CVEs — a stale Go version fails even with no app-level vulns.
 
