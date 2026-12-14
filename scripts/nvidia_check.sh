@@ -72,7 +72,7 @@ NEEDS_ADD=0
 if [[ -n "$DOC_SERIES" ]]; then
   while IFS= read -r series; do
     id="${series#nvidia-drivers-}"
-    if ! echo "$MODEL_IDS" | grep -q "^${id}$"; then
+    if ! grep -q "^${id}$" <<<"$MODEL_IDS"; then
       echo "⚠ MISSING IN MODEL: $id — mentioned in Flatcar docs but not in model.go"
       NEEDS_ADD=1
     fi
@@ -82,7 +82,7 @@ fi
 # Warn about series in model.go that docs don't mention (not necessarily wrong —
 # docs may just show the latest example).
 while IFS= read -r id; do
-  if [[ -n "$DOC_SERIES" ]] && ! echo "$DOC_SERIES" | grep -q "nvidia-drivers-${id}$"; then
+  if [[ -n "$DOC_SERIES" ]] && ! grep -q "nvidia-drivers-${id}$" <<<"$DOC_SERIES"; then
     echo "  NOTE: $id is in model.go but not mentioned in current Flatcar docs"
     echo "        (This is normal — docs typically only show the recommended series)"
   fi
