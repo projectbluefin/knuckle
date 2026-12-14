@@ -248,6 +248,9 @@ func CheckConsistency(cfg *model.InstallConfig) error {
 	if cfg.OS == model.OSFCOS && cfg.NvidiaDriverVersion != "" {
 		return fmt.Errorf("nvidia_driver_version: not supported on FCOS")
 	}
+	if cfg.OS == model.OSBluefinDDI && cfg.NvidiaDriverVersion != "" {
+		return fmt.Errorf("nvidia_driver_version: not supported on bluefin-ddi")
+	}
 
 	// External Ignition URL mode: only disk is required, skip auth/network checks
 	if cfg.IgnitionURL != "" {
@@ -285,8 +288,9 @@ func CheckConsistency(cfg *model.InstallConfig) error {
 	if cfg.Disk.DevPath == "" {
 		return fmt.Errorf("no disk selected")
 	}
-	// Channel must be valid
-	if cfg.Channel == "" {
+	// Channel must be valid — except bluefin-ddi, which has no channel/stream
+	// (the TUI skips channel selection for DDI and the DDI installer ignores it).
+	if cfg.OS != model.OSBluefinDDI && cfg.Channel == "" {
 		return fmt.Errorf("no channel selected")
 	}
 
