@@ -32,10 +32,9 @@ parse_pr_labels() {
 _has() {
   local needle="$1"
   local labels="${2:-${LABELS:-}}"
-  printf '%s\n' "$labels" \
-    | tr ',' '\n' \
-    | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
-    | grep -Fxq "$needle"
+  local normalized
+  normalized=$(printf '%s\n' "$labels" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+  grep -Fxq "$needle" <<<"$normalized"
 }
 
 should_skip_qa() {
@@ -56,8 +55,8 @@ get_tier() {
   _has "domain:headless" "$labels" && tier=3
   _has "domain:sysext" "$labels" && tier=3
   _has "domain:iso" "$labels" && tier=3
-  echo "$labels" | grep -qi "swap" && tier=3 || true
-  echo "$labels" | grep -qi "tailscale" && tier=3 || true
+  grep -qi "swap" <<<"$labels" && tier=3 || true
+  grep -qi "tailscale" <<<"$labels" && tier=3 || true
 
   printf '%s\n' "$tier"
 }
@@ -383,7 +382,7 @@ JSONEOF
 
 # Inject swap config using 512 MiB — small enough to fit in the VM /var partition.
 # (Default 4 GiB exhausts the partition; 512 MiB is sufficient to verify the feature.)
-if echo "$LABELS" | grep -qi "swap"; then
+if grep -qi "swap" <<<"$LABELS"; then
   python3 - "${QA_CONFIG_FILE}" << 'PYEOF'
 import json, sys
 p = sys.argv[1]
@@ -393,7 +392,7 @@ json.dump(d, open(p, "w"))
 PYEOF
 fi
 
-if echo "$LABELS" | grep -qi "tailscale"; then
+if grep -qi "tailscale" <<<"$LABELS"; then
   python3 - "${QA_CONFIG_FILE}" << 'PYEOF'
 import json, sys
 p = sys.argv[1]
@@ -705,7 +704,7 @@ echo ""
 
 INSTALL_ASSERTS
 
-echo "$LABELS" | grep -qi "swap" && cat >> "$ASSERT_SCRIPT" << 'SWAP_ASSERTS'
+grep -qi "swap" <<<"$LABELS" && cat >> "$ASSERT_SCRIPT" << 'SWAP_ASSERTS'
 
 # ── swap feature ──────────────────────────────────────────────────────────────
 echo "=== ASSERT [swap]: /var/swapfile exists at mode 0600 ==="
@@ -733,7 +732,7 @@ echo ""
 
 SWAP_ASSERTS
 
-echo "$LABELS" | grep -qi "tailscale" && cat >> "$ASSERT_SCRIPT" << 'TS_ASSERTS'
+grep -qi "tailscale" <<<"$LABELS" && cat >> "$ASSERT_SCRIPT" << 'TS_ASSERTS'
 
 # ── tailscale feature ─────────────────────────────────────────────────────────
 echo "=== ASSERT [tailscale]: /etc/tailscale/tailscale.env exists at mode 0600 ==="
