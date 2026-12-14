@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/projectbluefin/knuckle/internal/bakery"
@@ -20,7 +22,7 @@ import (
 // Config is the JSON schema for headless install configuration.
 // It maps closely to model.InstallConfig but uses simpler types for JSON.
 type Config struct {
-	OS                  string          `json:"os,omitempty"`   // "flatcar" or "fcos"; defaults to "flatcar"
+	OS                  string          `json:"os,omitempty"`   // one of model.OSTargetIDs(); defaults to "flatcar"
 	Arch                string          `json:"arch,omitempty"` // "amd64" or "arm64"; defaults to "amd64"
 	Channel             string          `json:"channel"`
 	Version             string          `json:"version,omitempty"`
@@ -229,21 +231,38 @@ func resolveSysexts(ctx context.Context, names []string, client bakery.Client, a
 // Validate checks the headless config for errors using the same validation
 // as the TUI wizard path.
 func (c *Config) Validate() error {
-	// OS
-	if c.OS != "" && c.OS != model.OSFlatcar && c.OS != model.OSFCOS {
-		return fmt.Errorf("os: must be %q or %q (got %q)", model.OSFlatcar, model.OSFCOS, c.OS)
+	// OS — every target in the model roster is expressible headlessly (#911).
+	// The empty string defaults to Flatcar in ToInstallConfig.
+	if c.OS != "" && !model.IsKnownOS(c.OS) {
+		ids := model.OSTargetIDs()
+		quoted := make([]string, len(ids))
+		for i, id := range ids {
+			quoted[i] = strconv.Quote(id)
+		}
+		return fmt.Errorf("os: must be one of %s (got %q)", strings.Join(quoted, ", "), c.OS)
+	}
+
+	// bluefin-ddi has no sysext catalog (the wizard skips StepSysext for DDI);
+	// resolving names in Run would fetch the Flatcar catalog for a DDI install.
+	if c.OS == model.OSBluefinDDI && len(c.Sysexts) > 0 {
+		return fmt.Errorf("sysexts: not supported for %q (bluefin-ddi has no sysext catalog)", c.OS)
 	}
 
 	// Arch
 	if c.Arch != "" && c.Arch != "amd64" && c.Arch != "arm64" {
 		return fmt.Errorf("arch: must be \"amd64\" or \"arm64\" (got %q)", c.Arch)
 	}
-	// LTS is not available for arm64 on Flatcar (FCOS has no lts stream)
-	if c.Arch == "arm64" && c.Channel == "lts" && c.OS != model.OSFCOS {
+	// LTS is not available for arm64 on Flatcar (FCOS has no lts stream;
+	// bluefin-ddi has no channel at all — rejected below)
+	if c.Arch == "arm64" && c.Channel == "lts" && c.OS != model.OSFCOS && c.OS != model.OSBluefinDDI {
 		return fmt.Errorf("arch: LTS channel is not available for arm64")
 	}
 
-	// Channel / Stream
+	// Channel / Stream — bluefin-ddi has no channel/stream (the TUI skips
+	// channel selection for DDI), so a headless channel is meaningless.
+	if c.OS == model.OSBluefinDDI && c.Channel != "" {
+		return fmt.Errorf("channel: bluefin-ddi has no channel/stream (got %q)", c.Channel)
+	}
 	if c.Channel != "" {
 		if c.OS == model.OSFCOS {
 			if err := validate.FCOSStream(c.Channel); err != nil {
@@ -258,7 +277,7 @@ func (c *Config) Validate() error {
 
 	// Version — FCOS uses a different version scheme and coreos-installer does
 	// not support stream-based version pinning in v1; ignore with a warning.
-	if c.OS != model.OSFCOS {
+	if c.OS != model.OSFCOS && c.OS != model.OSBluefinDDI {
 		if err := validate.FlatcarVersion(c.Version); err != nil {
 			return fmt.Errorf("version: %w", err)
 		}
@@ -388,6 +407,9 @@ func (c *Config) Validate() error {
 
 	// NVIDIA driver version must be a known series; not supported on FCOS
 	if c.NvidiaDriverVersion != "" {
+		if c.OS == model.OSBluefinDDI {
+			return fmt.Errorf("nvidia_driver_version: not supported on bluefin-ddi")
+		}
 		if c.OS == model.OSFCOS {
 			return fmt.Errorf("nvidia_driver_version: not supported on FCOS")
 		}

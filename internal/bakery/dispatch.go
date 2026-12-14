@@ -26,8 +26,15 @@ func (d *DispatchingClient) FetchCatalogArch(ctx context.Context, arch string) (
 
 // FetchCatalogForOS fetches the sysext catalog for the given OS and architecture.
 // FCOS may use a different catalog source or filtering in the future.
+//
+// bluefin-ddi is a registered OS target with no sysext catalog: the wizard
+// skips StepSysext for DDI because a DDI image has no Flatcar/FCOS sysext
+// mechanism. That is stated here explicitly (#911) so the contract does not
+// depend on callers remembering never to ask.
 func (d *DispatchingClient) FetchCatalogForOS(ctx context.Context, arch, os string) ([]model.SysextEntry, error) {
 	switch os {
+	case model.OSBluefinDDI:
+		return nil, fmt.Errorf("unsupported OS %q for sysext catalog: bluefin-ddi has no sysext catalog", os)
 	case model.OSFCOS:
 		if d.FCOS == nil {
 			return nil, fmt.Errorf("fcos bakery client not configured")
